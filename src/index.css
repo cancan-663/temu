@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --bg-canvas: #f3f5f9;
+    --bg-surface: rgba(255, 255, 255, 0.78);
+    --bg-surface-strong: rgba(255, 255, 255, 0.94);
+    --border-subtle: rgba(15, 23, 42, 0.08);
+    --border-highlight: rgba(255, 106, 0, 0.28);
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+  }
+
+  .dark {
+    --bg-canvas: #07090f;
+    --bg-surface: rgba(17, 22, 34, 0.68);
+    --bg-surface-strong: rgba(20, 26, 40, 0.88);
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-highlight: rgba(255, 106, 0, 0.35);
+    --text-primary: #f8fafc;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Aurora cockpit background */
+.cockpit-bg {
+  position: relative;
+  background-color: var(--bg-canvas);
+}
+
+.dark .cockpit-bg::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(60rem 40rem at 12% -5%, rgba(255, 106, 0, 0.14), transparent 60%),
+    radial-gradient(50rem 35rem at 88% 8%, rgba(6, 182, 212, 0.11), transparent 60%),
+    radial-gradient(45rem 35rem at 55% 95%, rgba(139, 92, 246, 0.1), transparent 60%);
+}
+
+.cockpit-bg::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(60rem 40rem at 12% -5%, rgba(255, 106, 0, 0.09), transparent 60%),
+    radial-gradient(50rem 35rem at 88% 8%, rgba(6, 182, 212, 0.08), transparent 60%),
+    radial-gradient(45rem 35rem at 55% 95%, rgba(99, 102, 241, 0.06), transparent 60%);
+}
+
+.glass-panel {
+  background: var(--bg-surface);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border-subtle);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 14px 36px -8px rgba(15, 23, 42, 0.09),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.8);
+}
+
+.dark .glass-panel {
+  box-shadow:
+    0 18px 45px -16px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+}
+
+.glass-panel-hover {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.glass-panel-hover:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 106, 0, 0.32);
+  box-shadow:
+    0 4px 10px rgba(15, 23, 42, 0.05),
+    0 20px 42px -10px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+}
+
+.dark .glass-panel-hover:hover {
+  box-shadow:
+    0 22px 50px -14px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+}
+
+@keyframes shimmerFlow {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.funnel-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.funnel-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: shimmerFlow 3.2s infinite ease-in-out;
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 106, 0, 0.45);
+}
