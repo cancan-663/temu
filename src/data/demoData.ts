@@ -1,5 +1,6 @@
 import type { DailyMetricRecord, DailyReview, ReviewMood, Store, WorkbenchData } from '../types/temu';
 import { getTodayStr, shiftDateStr } from '../utils/metrics';
+import { createDemoCandidates } from './demoSourcing';
 
 export const DEFAULT_STORES: Store[] = [
   {
@@ -252,6 +253,7 @@ export function createDemoData(): WorkbenchData {
     stores,
     records,
     reviews,
+    candidates: createDemoCandidates(),
     settings: {
       currency: 'USD',
       usdToCnyRate: 7.22,

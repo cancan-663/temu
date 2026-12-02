@@ -71,6 +71,7 @@ export function ImportModal({
       title="批量导入 CSV / Excel 数据"
       subtitle="支持 Temu 卖家中心导出表格或自定义表格，自动智能匹配列名"
       maxWidthClass="max-w-3xl"
+      isDirty={Boolean(parsed)}
     >
       <div className="space-y-5">
         {/* Upload & Template Bar */}
@@ -130,7 +131,7 @@ export function ImportModal({
                   className="mt-1 w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.04] px-3 py-2 text-xs text-slate-900 dark:text-white"
                 >
                   {stores.map((s) => (
-                    <option key={s.id} value={s.id} className="bg-slate-900 text-white">
+                    <option key={s.id} value={s.id} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-white">
                       {s.name}
                     </option>
                   ))}

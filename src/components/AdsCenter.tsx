@@ -32,6 +32,7 @@ import {
   formatPct,
 } from '../utils/metrics';
 import { AnimatedNumber } from './ui/AnimatedNumber';
+import { ChartTooltip } from './ui/ChartTooltip';
 import { GlassCard } from './ui/GlassCard';
 
 interface AdsCenterProps {
@@ -105,12 +106,12 @@ export function AdsCenter({
       {/* 4 Ad KPI Cards */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <GlassCard glow="violet" hoverable className="p-5">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-400">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
             <span className="flex items-center gap-2">
-              <Coins className="h-4 w-4 text-violet-400" />
+              <Coins className="h-4 w-4 text-violet-500 dark:text-violet-400" />
               广告总花费 · Ad Spend
             </span>
-            <span className="font-mono-num text-[11px] text-slate-400">
+            <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
               CPC {formatMoney(agg.cpcUsd, currency, rate)}
             </span>
           </div>
@@ -122,19 +123,19 @@ export function AdsCenter({
           </div>
           <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
             广告曝光 {formatCompactNumber(agg.adImpressions)} · 广告 CTR{' '}
-            <span className="font-mono-num font-semibold text-violet-400">
+            <span className="font-mono-num font-semibold text-violet-600 dark:text-violet-400">
               {formatPct(agg.adCtr)}
             </span>
           </div>
         </GlassCard>
 
         <GlassCard glow="orange" hoverable className="p-5">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-400">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
             <span className="flex items-center gap-2">
               <Megaphone className="h-4 w-4 text-orange-500" />
               广告销售额 · Ad GMV
             </span>
-            <span className="font-mono-num text-[11px] text-orange-400">
+            <span className="font-mono-num text-[11px] text-orange-600 dark:text-orange-400">
               占总 GMV {formatPct(paidGmvShare, 1)}
             </span>
           </div>
@@ -150,12 +151,12 @@ export function AdsCenter({
         </GlassCard>
 
         <GlassCard glow="emerald" hoverable className="p-5">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-400">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
             <span className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-emerald-400" />
+              <TrendingUp className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
               广告投产比 · ROAS
             </span>
-            <span className="font-mono-num text-[11px] text-slate-400">
+            <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
               目标 {targetRoas.toFixed(1)}x
             </span>
           </div>
@@ -164,36 +165,36 @@ export function AdsCenter({
               <AnimatedNumber value={agg.roas} formatter={(v) => `${v.toFixed(2)}x`} />
             </span>
             {agg.roas >= targetRoas ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-500">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="h-3 w-3" /> 达标
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-500">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
                 <AlertTriangle className="h-3 w-3" /> 低于目标
               </span>
             )}
           </div>
           <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
             广告点击转化率 CVR{' '}
-            <span className="font-mono-num font-semibold text-emerald-400">
+            <span className="font-mono-num font-semibold text-emerald-600 dark:text-emerald-400">
               {formatPct(agg.adCvr)}
             </span>
           </div>
         </GlassCard>
 
         <GlassCard glow="cyan" hoverable className="p-5">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-400">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
             <span className="flex items-center gap-2">
-              <Crosshair className="h-4 w-4 text-cyan-400" />
+              <Crosshair className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
               ACOS / 全店 TACOS
             </span>
-            <span className="font-mono-num text-[11px] text-amber-400">
+            <span className="font-mono-num text-[11px] text-amber-600 dark:text-amber-400">
               预警天数 {alertDaysCount} 天
             </span>
           </div>
           <div className="mt-3 text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white font-mono-num">
             {formatPct(agg.acos, 1)}{' '}
-            <span className="text-base font-semibold text-slate-400">
+            <span className="text-base font-semibold text-slate-500 dark:text-slate-400">
               / {formatPct(agg.tacos, 1)}
             </span>
           </div>
@@ -222,7 +223,13 @@ export function AdsCenter({
               <ComposedChart data={dailySeries} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" vertical={false} />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                <YAxis yAxisId="left" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                <YAxis
+                  yAxisId="left"
+                  tick={{ fontSize: 11, fill: '#94a3b8' }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(v) => formatCompactNumber(Number(v))}
+                />
                 <YAxis
                   yAxisId="right"
                   orientation="right"
@@ -231,15 +238,7 @@ export function AdsCenter({
                   tickLine={false}
                   tickFormatter={(v) => `${v}x`}
                 />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'rgba(15, 23, 42, 0.92)',
-                    borderColor: 'rgba(255, 255, 255, 0.12)',
-                    borderRadius: '12px',
-                    fontSize: '12px',
-                    color: '#f8fafc',
-                  }}
-                />
+                <Tooltip content={<ChartTooltip currency={currency} />} />
                 <ReferenceLine
                   yAxisId="right"
                   y={targetRoas}
@@ -292,16 +291,13 @@ export function AdsCenter({
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" vertical={false} />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'rgba(15, 23, 42, 0.92)',
-                    borderColor: 'rgba(255, 255, 255, 0.12)',
-                    borderRadius: '12px',
-                    fontSize: '12px',
-                    color: '#f8fafc',
-                  }}
+                <YAxis
+                  tick={{ fontSize: 11, fill: '#94a3b8' }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(v) => formatCompactNumber(Number(v))}
                 />
+                <Tooltip content={<ChartTooltip currency={currency} />} />
                 <Area
                   type="monotone"
                   dataKey="organicGmv"
@@ -341,7 +337,7 @@ export function AdsCenter({
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200/70 dark:border-white/10 text-slate-400">
+              <tr className="border-b border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-400">
                 <th className="pb-2.5 font-semibold">日期</th>
                 <th className="pb-2.5 text-right font-semibold">广告花费</th>
                 <th className="pb-2.5 text-right font-semibold">广告曝光</th>

@@ -1,4 +1,4 @@
-import { Calculator, Save } from 'lucide-react';
+import { AlertTriangle, Calculator, CopyCheck, Save } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { CurrencyCode, DailyMetricRecord, Store } from '../types/temu';
 import { computeRecordDerived, formatMoney, formatPct, getTodayStr } from '../utils/metrics';
@@ -36,7 +36,7 @@ interface FormState {
 
 function toDisplayMoney(usd: number, currency: CurrencyCode, rate: number): string {
   const val = currency === 'CNY' ? usd * rate : usd;
-  return val ? val.toFixed(2) : '0';
+  return val ? val.toFixed(2) : '';
 }
 
 function toUsd(valStr: string, currency: CurrencyCode, rate: number): number {
@@ -77,10 +77,13 @@ export function DailyDataModal({
     adGmv: '0',
   });
 
+  const [initialSignature, setInitialSignature] = useState('');
+
   useEffect(() => {
     if (!open) return;
+    let nextForm: FormState;
     if (editingRecord) {
-      setForm({
+      nextForm = {
         date: editingRecord.date,
         storeId: editingRecord.storeId,
         impressions: String(editingRecord.impressions),
@@ -89,20 +92,20 @@ export function DailyDataModal({
         orders: String(editingRecord.orders),
         unitsSold: String(editingRecord.unitsSold),
         gmv: toDisplayMoney(editingRecord.gmvUsd, currency, rate),
-        refundOrders: String(editingRecord.refundOrders),
+        refundOrders: editingRecord.refundOrders ? String(editingRecord.refundOrders) : '',
         refundAmount: toDisplayMoney(editingRecord.refundAmountUsd, currency, rate),
         adSpend: toDisplayMoney(editingRecord.adSpendUsd, currency, rate),
-        adImpressions: String(editingRecord.adImpressions),
-        adClicks: String(editingRecord.adClicks),
-        adOrders: String(editingRecord.adOrders),
+        adImpressions: editingRecord.adImpressions ? String(editingRecord.adImpressions) : '',
+        adClicks: editingRecord.adClicks ? String(editingRecord.adClicks) : '',
+        adOrders: editingRecord.adOrders ? String(editingRecord.adOrders) : '',
         adGmv: toDisplayMoney(editingRecord.adGmvUsd, currency, rate),
-      });
+      };
     } else {
       const targetStore =
         defaultStoreId !== 'all' && stores.some((s) => s.id === defaultStoreId)
           ? defaultStoreId
           : (stores[0]?.id ?? '');
-      setForm({
+      nextForm = {
         date: getTodayStr(),
         storeId: targetStore,
         impressions: '',
@@ -111,16 +114,63 @@ export function DailyDataModal({
         orders: '',
         unitsSold: '',
         gmv: '',
-        refundOrders: '0',
-        refundAmount: '0',
+        refundOrders: '',
+        refundAmount: '',
         adSpend: '',
         adImpressions: '',
         adClicks: '',
         adOrders: '',
         adGmv: '',
-      });
+      };
     }
+    setForm(nextForm);
+    setInitialSignature(JSON.stringify(nextForm));
   }, [open, editingRecord, defaultStoreId, stores, currency, rate]);
+
+  const isDirty = useMemo(
+    () => Boolean(initialSignature) && JSON.stringify(form) !== initialSignature,
+    [form, initialSignature]
+  );
+
+  const latestStoreRecord = useMemo(() => {
+    const matches = existingRecords
+      .filter((r) => r.storeId === form.storeId)
+      .sort((a, b) => b.date.localeCompare(a.date));
+    return matches[0] ?? null;
+  }, [existingRecords, form.storeId]);
+
+  const handleApplyPreviousRecord = () => {
+    if (!latestStoreRecord) return;
+    setForm((prev) => ({
+      ...prev,
+      impressions: String(latestStoreRecord.impressions),
+      clicks: String(latestStoreRecord.clicks),
+      addToCart: String(latestStoreRecord.addToCart),
+      orders: String(latestStoreRecord.orders),
+      unitsSold: String(latestStoreRecord.unitsSold),
+      gmv: toDisplayMoney(latestStoreRecord.gmvUsd, currency, rate),
+      refundOrders: latestStoreRecord.refundOrders ? String(latestStoreRecord.refundOrders) : '',
+      refundAmount: toDisplayMoney(latestStoreRecord.refundAmountUsd, currency, rate),
+      adSpend: toDisplayMoney(latestStoreRecord.adSpendUsd, currency, rate),
+      adImpressions: latestStoreRecord.adImpressions ? String(latestStoreRecord.adImpressions) : '',
+      adClicks: latestStoreRecord.adClicks ? String(latestStoreRecord.adClicks) : '',
+      adOrders: latestStoreRecord.adOrders ? String(latestStoreRecord.adOrders) : '',
+      adGmv: toDisplayMoney(latestStoreRecord.adGmvUsd, currency, rate),
+    }));
+  };
+
+  const logicWarnings = useMemo(() => {
+    const list: string[] = [];
+    const imp = toInt(form.impressions);
+    const clk = toInt(form.clicks);
+    const ord = toInt(form.orders);
+    const gmv = toUsd(form.gmv, currency, rate);
+    const adGmv = toUsd(form.adGmv, currency, rate);
+    if (imp > 0 && clk > imp) list.push('点击量大于曝光量');
+    if (clk > 0 && ord > clk) list.push('有效订单数大于点击量');
+    if (gmv > 0 && adGmv > gmv) list.push('广告销售额大于总 GMV');
+    return list;
+  }, [form.impressions, form.clicks, form.orders, form.gmv, form.adGmv, currency, rate]);
 
   const conflictExists = useMemo(() => {
     if (editingRecord) return false;
@@ -190,11 +240,28 @@ export function DailyDataModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={editingRecord ? '编辑每日经营数据' : '录入每日经营数据'}
+      title={editingRecord ? '编辑每日经营数据' : '录入每日经营日报'}
       subtitle={`金额字段当前按 ${moneyUnit} 录入（内部自动按汇率换算存储，随时切换显示币种）`}
       maxWidthClass="max-w-3xl"
+      isDirty={isDirty}
     >
       <form onSubmit={handleSubmit} className="space-y-5">
+        {!editingRecord && latestStoreRecord && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-500/25 bg-cyan-500/[0.07] px-3.5 py-2 text-xs">
+            <span className="text-slate-600 dark:text-slate-300">
+              想省去重复输入？可沿用最近一条（<span className="font-mono-num font-semibold">{latestStoreRecord.date}</span>）同店数据再微调。
+            </span>
+            <button
+              type="button"
+              onClick={handleApplyPreviousRecord}
+              className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/35 bg-white/80 dark:bg-white/10 px-2.5 py-1 font-semibold text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/15 transition-colors cursor-pointer shrink-0"
+            >
+              <CopyCheck className="h-3.5 w-3.5" />
+              沿用最近数值
+            </button>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className={labelCls}>统计日期</label>
@@ -214,7 +281,7 @@ export function DailyDataModal({
               className={inputCls}
             >
               {stores.map((s) => (
-                <option key={s.id} value={s.id} className="bg-slate-900 text-white">
+                <option key={s.id} value={s.id} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-white">
                   {s.name} ({s.region})
                 </option>
               ))}
@@ -223,8 +290,15 @@ export function DailyDataModal({
         </div>
 
         {conflictExists && (
-          <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-600 dark:text-amber-300">
+          <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-700 dark:text-amber-300">
             提示：该日期与店铺已存在一条数据，提交保存将会覆盖更新原有记录。
+          </div>
+        )}
+
+        {logicWarnings.length > 0 && (
+          <div className="flex items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-700 dark:text-amber-300">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+            <span>请核对逻辑关系：{logicWarnings.join('、')}（不影响保存，可确认无误后提交）</span>
           </div>
         )}
 
@@ -310,6 +384,7 @@ export function DailyDataModal({
               <input
                 type="number"
                 min="0"
+                placeholder="0"
                 value={form.refundOrders}
                 onChange={(e) => updateField('refundOrders', e.target.value)}
                 className={inputCls}
@@ -321,6 +396,7 @@ export function DailyDataModal({
                 type="number"
                 min="0"
                 step="0.01"
+                placeholder="0.00"
                 value={form.refundAmount}
                 onChange={(e) => updateField('refundAmount', e.target.value)}
                 className={inputCls}

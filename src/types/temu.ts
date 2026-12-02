@@ -4,7 +4,76 @@ export type ReviewMood = 'surge' | 'steady' | 'flat' | 'alert' | 'promo';
 
 export type DateRangePreset = '7d' | '14d' | '30d' | 'month' | 'custom';
 
-export type ActiveTab = 'overview' | 'ads' | 'ledger' | 'review';
+export type ActiveTab = 'overview' | 'ads' | 'ledger' | 'review' | 'sourcing';
+
+export type SourcingStatus = 'research' | 'pricing' | 'sampling' | 'launched' | 'dropped';
+
+export type FulfillmentMode = 'fully_managed' | 'semi_managed';
+
+export type ProductGrade = 'S' | 'A' | 'B' | 'C';
+
+export type AiProviderPreset = 'deepseek' | 'openai' | 'gemini' | 'siliconflow' | 'custom';
+
+export interface ProductScores {
+  demand: number; // 1-10
+  competition: number; // 1-10 (10 = low competition blue ocean)
+  margin: number; // 1-10
+  logistics: number; // 1-10
+  compliance: number; // 1-10
+}
+
+export interface ProductCostModel {
+  fulfillmentMode: FulfillmentMode;
+  sellingPriceUsd: number;
+  supplyPriceCny: number; // 全托管供货结算价 (CNY)
+  costCny: number; // 采购成本 (CNY)
+  weightGrams: number; // 单件重量 (g)
+  shippingCostPerKgCny: number; // 头程/集运单价 (CNY/kg)
+  lastMileUsd: number; // 半托管尾程派送费 (USD)
+  platformFeePct: number; // 平台扣点 (%)
+  refundRatePct: number; // 预估退货损耗 (%)
+  targetTacosPct: number; // 预估广告占比 (%)
+}
+
+export interface ProductAiAnalysis {
+  summary: string;
+  painPoints: string;
+  risks: string;
+  differentiation: string;
+  generatedAt: string;
+}
+
+export interface ProductCandidate {
+  id: string;
+  title: string;
+  category: string;
+  targetStoreId: string;
+  status: SourcingStatus;
+  sourceUrl?: string;
+  competitorPriceUsd: number;
+  estMonthlySales: number;
+  reviewCount: number;
+  rating: number;
+  tags: string[];
+  costModel: ProductCostModel;
+  scores: ProductScores;
+  aiAnalysis?: ProductAiAnalysis;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApiIntegrationConfig {
+  aiProvider: AiProviderPreset;
+  aiBaseUrl: string;
+  aiApiKey: string;
+  aiModel: string;
+  dataApiUrl: string;
+  dataApiMethod: 'GET' | 'POST';
+  dataApiHeaderName: string;
+  dataApiHeaderValue: string;
+  dataApiQueryParam: string;
+}
 
 export interface Store {
   id: string;
@@ -85,6 +154,7 @@ export interface WorkbenchData {
   stores: Store[];
   records: DailyMetricRecord[];
   reviews: DailyReview[];
+  candidates: ProductCandidate[];
   settings: AppSettings;
 }
 

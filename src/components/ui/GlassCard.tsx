@@ -15,7 +15,7 @@ const TOP_HIGHLIGHT: Record<GlowColor, string> = {
   cyan: 'from-cyan-400/45 via-sky-400/20 to-transparent',
   emerald: 'from-emerald-400/45 via-teal-400/20 to-transparent',
   violet: 'from-violet-400/45 via-fuchsia-400/20 to-transparent',
-  none: 'from-white/15 via-white/5 to-transparent',
+  none: 'from-slate-900/10 via-slate-900/5 to-transparent dark:from-white/15 dark:via-white/5 dark:to-transparent',
 };
 
 interface GlassCardProps {
@@ -37,11 +37,9 @@ export function GlassCard({
         hoverable ? 'glass-panel-hover' : ''
       } ${GLOW_STYLES[glow]} ${className}`}
     >
-      {glow !== 'none' && (
-        <div
-          className={`pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r ${TOP_HIGHLIGHT[glow]}`}
-        />
-      )}
+      <div
+        className={`pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r ${TOP_HIGHLIGHT[glow]}`}
+      />
       {children}
     </div>
   );

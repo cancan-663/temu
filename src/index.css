@@ -4,9 +4,10 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     --bg-canvas: #f3f5f9;
-    --bg-surface: rgba(255, 255, 255, 0.78);
-    --bg-surface-strong: rgba(255, 255, 255, 0.94);
+    --bg-surface: rgba(255, 255, 255, 0.86);
+    --bg-surface-strong: rgba(255, 255, 255, 0.96);
     --border-subtle: rgba(15, 23, 42, 0.08);
     --border-highlight: rgba(255, 106, 0, 0.28);
     --text-primary: #0f172a;
@@ -15,9 +16,10 @@
   }
 
   .dark {
+    color-scheme: dark;
     --bg-canvas: #07090f;
     --bg-surface: rgba(17, 22, 34, 0.68);
-    --bg-surface-strong: rgba(20, 26, 40, 0.88);
+    --bg-surface-strong: rgba(18, 24, 38, 0.94);
     --border-subtle: rgba(255, 255, 255, 0.08);
     --border-highlight: rgba(255, 106, 0, 0.35);
     --text-primary: #f8fafc;
@@ -30,7 +32,7 @@
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     min-height: 100vh;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   .font-mono-num {
@@ -105,12 +107,29 @@
     inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
 }
 
+.glass-modal {
+  background: var(--bg-surface-strong);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow:
+    0 24px 64px -16px rgba(15, 23, 42, 0.22),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+}
+
+.dark .glass-modal {
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 28px 70px -18px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
+}
+
 @keyframes shimmerFlow {
   0% {
-    transform: translateX(-100%);
+    transform: translateX(-120%);
   }
   100% {
-    transform: translateX(220%);
+    transform: translateX(240%);
   }
 }
 
@@ -123,9 +142,16 @@
   content: '';
   position: absolute;
   inset: 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
-  animation: shimmerFlow 3.2s infinite ease-in-out;
+  width: 42%;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.34), transparent);
+  transform: translateX(-120%);
+}
+
+.funnel-row:hover .funnel-shimmer::after,
+.funnel-shimmer:hover::after {
+  opacity: 1;
+  animation: shimmerFlow 1.15s ease-out;
 }
 
 /* Custom sleek scrollbar */

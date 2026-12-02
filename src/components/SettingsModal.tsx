@@ -1,9 +1,10 @@
 import { Download, Plus, RotateCcw, Store as StoreIcon, Trash2, Upload } from 'lucide-react';
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import type { AppSettings, Store, WorkbenchData } from '../types/temu';
 import { downloadTextFile } from '../utils/markdown';
 import { validateImportedJson } from '../utils/storage';
 import { Modal } from './ui/Modal';
+import { NumericInput } from './ui/NumericInput';
 
 interface SettingsModalProps {
   open: boolean;
@@ -34,6 +35,24 @@ export function SettingsModal({
   const [newStoreRegion, setNewStoreRegion] = useState('US · 北美半托管');
   const [newStoreTarget, setNewStoreTarget] = useState('50000');
   const [newStoreRoas, setNewStoreRoas] = useState('4.5');
+  const [confirmAction, setConfirmAction] = useState<'restore_demo' | 'clear_all' | null>(null);
+  const [confirmDeleteStoreId, setConfirmDeleteStoreId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!confirmAction && !confirmDeleteStoreId) return;
+    const t = window.setTimeout(() => {
+      setConfirmAction(null);
+      setConfirmDeleteStoreId(null);
+    }, 3500);
+    return () => window.clearTimeout(t);
+  }, [confirmAction, confirmDeleteStoreId]);
+
+  useEffect(() => {
+    if (!open) {
+      setConfirmAction(null);
+      setConfirmDeleteStoreId(null);
+    }
+  }, [open]);
 
   const handleAddStore = () => {
     const name = newStoreName.trim();
@@ -107,17 +126,13 @@ export function SettingsModal({
               <label className="block text-xs text-slate-500 dark:text-slate-400">
                 USD → CNY 换算汇率
               </label>
-              <input
-                type="number"
+              <NumericInput
                 step="0.01"
-                min="1"
+                min={1}
+                fallback={7.22}
                 value={data.settings.usdToCnyRate}
-                onChange={(e) =>
-                  onUpdateSettings({
-                    usdToCnyRate: Math.max(1, Number(e.target.value) || 7.2),
-                  })
-                }
-                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 px-3 py-2 font-mono-num text-xs text-slate-900 dark:text-white"
+                onChangeValue={(val) => onUpdateSettings({ usdToCnyRate: val })}
+                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 px-3 py-2 font-mono-num text-xs text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
               />
             </div>
             <div className="flex items-end">
@@ -161,39 +176,51 @@ export function SettingsModal({
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-[10px] text-slate-400">月目标($)</label>
-                  <input
-                    type="number"
+                  <label className="block text-[10px] text-slate-500 dark:text-slate-400">月目标($)</label>
+                  <NumericInput
+                    min={0}
+                    fallback={50000}
                     value={s.monthlyGmvTargetUsd}
-                    onChange={(e) =>
-                      handleStoreChange(s.id, {
-                        monthlyGmvTargetUsd: Math.max(0, Number(e.target.value) || 0),
-                      })
+                    onChangeValue={(val) =>
+                      handleStoreChange(s.id, { monthlyGmvTargetUsd: val })
                     }
-                    className="w-full rounded-lg border border-slate-200/70 dark:border-white/10 bg-transparent px-2 py-1 font-mono-num text-xs text-slate-900 dark:text-white"
+                    className="w-full rounded-lg border border-slate-200/70 dark:border-white/10 bg-transparent px-2 py-1 font-mono-num text-xs text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-[10px] text-slate-400">目标ROAS</label>
-                  <input
-                    type="number"
+                  <label className="block text-[10px] text-slate-500 dark:text-slate-400">目标ROAS</label>
+                  <NumericInput
+                    min={0.5}
                     step="0.1"
+                    fallback={4.5}
                     value={s.targetRoas}
-                    onChange={(e) =>
-                      handleStoreChange(s.id, {
-                        targetRoas: Math.max(0.5, Number(e.target.value) || 4),
-                      })
-                    }
-                    className="w-full rounded-lg border border-slate-200/70 dark:border-white/10 bg-transparent px-2 py-1 font-mono-num text-xs text-slate-900 dark:text-white"
+                    onChangeValue={(val) => handleStoreChange(s.id, { targetRoas: val })}
+                    className="w-full rounded-lg border border-slate-200/70 dark:border-white/10 bg-transparent px-2 py-1 font-mono-num text-xs text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
                   />
                 </div>
                 <div className="flex justify-end sm:col-span-1">
                   <button
                     type="button"
-                    onClick={() => handleDeleteStore(s.id)}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-500 cursor-pointer"
+                    onClick={() => {
+                      if (data.stores.length <= 1) {
+                        handleDeleteStore(s.id);
+                        return;
+                      }
+                      if (confirmDeleteStoreId === s.id) {
+                        setConfirmDeleteStoreId(null);
+                        handleDeleteStore(s.id);
+                      } else {
+                        setConfirmDeleteStoreId(s.id);
+                      }
+                    }}
+                    title={confirmDeleteStoreId === s.id ? '再次点击确认移除店铺' : '移除店铺'}
+                    className={`rounded-lg transition-all cursor-pointer ${
+                      confirmDeleteStoreId === s.id
+                        ? 'bg-rose-500 px-2 py-1 text-[10px] font-semibold text-white'
+                        : 'p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-500'
+                    }`}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    {confirmDeleteStoreId === s.id ? '确认?' : <Trash2 className="h-3.5 w-3.5" />}
                   </button>
                 </div>
               </div>
@@ -271,25 +298,41 @@ export function SettingsModal({
             <button
               type="button"
               onClick={() => {
-                onRestoreDemoData();
-                onNotify('已恢复 30 天多店铺演示数据', 'info');
+                if (confirmAction === 'restore_demo') {
+                  setConfirmAction(null);
+                  onRestoreDemoData();
+                } else {
+                  setConfirmAction('restore_demo');
+                }
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-600 dark:text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                confirmAction === 'restore_demo'
+                  ? 'border-amber-500 bg-amber-500 text-white hover:bg-amber-600'
+                  : 'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20'
+              }`}
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              恢复演示数据
+              {confirmAction === 'restore_demo' ? '确认覆盖并恢复演示?' : '恢复演示数据'}
             </button>
 
             <button
               type="button"
               onClick={() => {
-                onClearDemoData();
-                onNotify('已清空历史数据，现在是纯净工作台', 'info');
+                if (confirmAction === 'clear_all') {
+                  setConfirmAction(null);
+                  onClearDemoData();
+                } else {
+                  setConfirmAction('clear_all');
+                }
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-500 hover:bg-rose-500/20 cursor-pointer"
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                confirmAction === 'clear_all'
+                  ? 'border-rose-500 bg-rose-500 text-white hover:bg-rose-600'
+                  : 'border-rose-500/35 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20'
+              }`}
             >
               <Trash2 className="h-3.5 w-3.5" />
-              清空所有经营记录
+              {confirmAction === 'clear_all' ? '再次点击确认清空全部!' : '清空所有经营记录'}
             </button>
           </div>
         </div>

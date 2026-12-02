@@ -1,4 +1,5 @@
 import { createDemoData } from '../data/demoData';
+import { createDemoCandidates } from '../data/demoSourcing';
 import type { WorkbenchData } from '../types/temu';
 
 const STORAGE_KEY = 'temu_pulse_workbench_v1';
@@ -17,17 +18,23 @@ export function loadWorkbenchData(): WorkbenchData {
       saveWorkbenchData(demo);
       return demo;
     }
+    const isDemo = parsed.settings?.isDemoData ?? false;
     return {
       version: parsed.version ?? 1,
       stores: parsed.stores,
       records: parsed.records,
       reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [],
+      candidates: Array.isArray(parsed.candidates)
+        ? parsed.candidates
+        : isDemo
+          ? createDemoCandidates()
+          : [],
       settings: {
         currency: parsed.settings?.currency ?? 'USD',
         usdToCnyRate: parsed.settings?.usdToCnyRate ?? 7.22,
         theme: parsed.settings?.theme ?? 'dark',
         includeFrontmatterInMd: parsed.settings?.includeFrontmatterInMd ?? false,
-        isDemoData: parsed.settings?.isDemoData ?? false,
+        isDemoData: isDemo,
       },
     };
   } catch {
@@ -53,6 +60,7 @@ export function validateImportedJson(rawText: string): WorkbenchData {
     stores: parsed.stores,
     records: parsed.records,
     reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [],
+    candidates: Array.isArray(parsed.candidates) ? parsed.candidates : [],
     settings: {
       currency: parsed.settings?.currency ?? 'USD',
       usdToCnyRate: parsed.settings?.usdToCnyRate ?? 7.22,

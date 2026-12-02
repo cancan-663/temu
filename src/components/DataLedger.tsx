@@ -200,7 +200,7 @@ export function DataLedger({
             className="inline-flex items-center gap-1 rounded-xl bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-600 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
-            新增
+            录入日报
           </button>
         </div>
       </div>
@@ -208,7 +208,7 @@ export function DataLedger({
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead>
-            <tr className="border-b border-slate-200/70 dark:border-white/10 text-slate-400">
+            <tr className="border-b border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-400">
               <th className="pb-3 font-semibold">
                 <button
                   type="button"
@@ -234,7 +234,7 @@ export function DataLedger({
           <tbody className="divide-y divide-slate-200/50 dark:divide-white/[0.06]">
             {enriched.length === 0 ? (
               <tr>
-                <td colSpan={11} className="py-10 text-center text-slate-400">
+                <td colSpan={11} className="py-10 text-center text-slate-500 dark:text-slate-400">
                   暂无匹配的数据记录
                 </td>
               </tr>

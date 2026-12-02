@@ -42,6 +42,7 @@ import {
 } from '../utils/metrics';
 import { MOOD_META } from '../utils/markdown';
 import { AnimatedNumber } from './ui/AnimatedNumber';
+import { ChartTooltip } from './ui/ChartTooltip';
 import { GlassCard } from './ui/GlassCard';
 
 interface OverviewDashboardProps {
@@ -259,14 +260,14 @@ export function OverviewDashboard({
           工作台已就绪，开始记录你的第一天 Temu 数据
         </h3>
         <p className="mx-auto mt-2 max-w-md text-sm text-slate-500 dark:text-slate-400">
-          点击右上角「录入每日数据」或直接导入 Temu 卖家中心导出的 Excel / CSV 表格，所有数据均安全保存在本地浏览器中。
+          点击右上角「录入日报」或直接导入 Temu 卖家中心导出的 Excel / CSV 表格，所有数据均安全保存在本地浏览器中。
         </p>
         <button
           type="button"
           onClick={onOpenAddData}
           className="mt-6 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 cursor-pointer"
         >
-          立即录入首条数据
+          立即录入首条日报
         </button>
       </GlassCard>
     );
@@ -310,13 +311,13 @@ export function OverviewDashboard({
   return (
     <div className="space-y-6">
       {/* Range context header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
         <div className="flex items-center gap-2">
-          <span className="inline-block h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
           <span>
-            统计周期：<strong className="font-mono-num text-slate-700 dark:text-slate-200">{rangeStart}</strong> 至{' '}
-            <strong className="font-mono-num text-slate-700 dark:text-slate-200">{rangeEnd}</strong>（共{' '}
-            <strong className="font-mono-num text-slate-700 dark:text-slate-200">{currAgg.daysCount}</strong> 个有数日）
+            统计周期：<strong className="font-mono-num text-slate-800 dark:text-slate-200">{rangeStart}</strong> 至{' '}
+            <strong className="font-mono-num text-slate-800 dark:text-slate-200">{rangeEnd}</strong>（共{' '}
+            <strong className="font-mono-num text-slate-800 dark:text-slate-200">{currAgg.daysCount}</strong> 个有数日）
           </span>
         </div>
         <span>所有比率指标均按周期总量加权计算</span>
@@ -552,16 +553,7 @@ export function OverviewDashboard({
                     chartPreset === 'rates' ? `${v}x` : formatCompactNumber(Number(v))
                   }
                 />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'rgba(15, 23, 42, 0.92)',
-                    borderColor: 'rgba(255, 255, 255, 0.12)',
-                    borderRadius: '12px',
-                    fontSize: '12px',
-                    color: '#f8fafc',
-                    backdropFilter: 'blur(12px)',
-                  }}
-                />
+                <Tooltip content={<ChartTooltip currency={currency} />} />
                 {/* Avoid Fragment wrappers inside Recharts charts: react-is@18 misses React 19 transitional Fragment */}
                 {chartPreset === 'gmv_ads' && (
                   <Area
@@ -695,20 +687,20 @@ export function OverviewDashboard({
                 <div className="font-mono-num text-xl font-extrabold text-slate-900 dark:text-white">
                   {monthlyProgress.rawPct.toFixed(0)}%
                 </div>
-                <div className="text-[10px] text-slate-400">月目标达成</div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400">月目标达成</div>
               </div>
             </div>
 
             <div className="flex-1 space-y-2.5 text-xs">
               <div>
-                <div className="text-slate-400">本月已完成净 GMV</div>
+                <div className="text-slate-500 dark:text-slate-400">本月已完成净 GMV</div>
                 <div className="font-mono-num text-base font-bold text-slate-900 dark:text-white">
                   {formatMoney(monthlyProgress.actualGmvUsd, currency, rate)}
                 </div>
               </div>
               <div>
-                <div className="text-slate-400">月度 GMV 目标</div>
-                <div className="font-mono-num font-semibold text-slate-600 dark:text-slate-300">
+                <div className="text-slate-500 dark:text-slate-400">月度 GMV 目标</div>
+                <div className="font-mono-num font-semibold text-slate-700 dark:text-slate-300">
                   {formatMoney(monthlyProgress.targetGmvUsd, currency, rate)}
                 </div>
               </div>
@@ -763,7 +755,7 @@ export function OverviewDashboard({
 
           <div className="space-y-3.5">
             {funnelSteps.map((step) => (
-              <div key={step.label} className="space-y-1.5">
+              <div key={step.label} className="funnel-row space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-slate-700 dark:text-slate-200">
                     {step.label}
@@ -772,7 +764,7 @@ export function OverviewDashboard({
                     <span className="font-mono-num font-bold text-slate-900 dark:text-white">
                       {formatInt(step.value)}
                     </span>
-                    <span className="rounded bg-slate-200/70 dark:bg-white/10 px-1.5 py-0.5 font-mono-num text-[11px] text-slate-600 dark:text-slate-300">
+                    <span className="rounded bg-slate-200/70 dark:bg-white/10 px-1.5 py-0.5 font-mono-num text-[11px] text-slate-700 dark:text-slate-300">
                       {step.ratioLabel}
                     </span>
                   </div>
@@ -788,16 +780,16 @@ export function OverviewDashboard({
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-slate-200/60 dark:border-white/10 pt-3.5 text-xs">
-            <div className="rounded-xl bg-slate-100/70 dark:bg-white/[0.04] p-2.5">
-              <div className="text-slate-400">自然 GMV 占比</div>
+            <div className="rounded-xl bg-slate-100/80 dark:bg-white/[0.04] p-2.5">
+              <div className="text-slate-500 dark:text-slate-400">自然 GMV 占比</div>
               <div className="mt-0.5 font-mono-num text-sm font-bold text-slate-900 dark:text-white">
                 {currAgg.gmvUsd > 0
                   ? formatPct((currAgg.organicGmvUsd / currAgg.gmvUsd) * 100, 1)
                   : '0.0%'}
               </div>
             </div>
-            <div className="rounded-xl bg-slate-100/70 dark:bg-white/[0.04] p-2.5">
-              <div className="text-slate-400">加购→下单转化率</div>
+            <div className="rounded-xl bg-slate-100/80 dark:bg-white/[0.04] p-2.5">
+              <div className="text-slate-500 dark:text-slate-400">加购→下单转化率</div>
               <div className="mt-0.5 font-mono-num text-sm font-bold text-slate-900 dark:text-white">
                 {currAgg.addToCart > 0
                   ? formatPct((currAgg.orders / currAgg.addToCart) * 100, 1)
@@ -833,7 +825,7 @@ export function OverviewDashboard({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200/70 dark:border-white/10 text-slate-400">
+                <tr className="border-b border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-400">
                   <th className="pb-2.5 font-semibold">店铺 / 站点</th>
                   <th className="pb-2.5 text-right font-semibold">曝光量</th>
                   <th className="pb-2.5 text-right font-semibold">CVR</th>
@@ -867,7 +859,7 @@ export function OverviewDashboard({
                             <div className="font-semibold text-slate-900 dark:text-white">
                               {store.name}
                             </div>
-                            <div className="text-[11px] text-slate-400">{store.region}</div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">{store.region}</div>
                           </div>
                         </div>
                       </td>
@@ -928,7 +920,7 @@ export function OverviewDashboard({
         </div>
 
         {recentReviews.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 dark:border-white/10 p-6 text-center text-xs text-slate-400">
+          <div className="rounded-xl border border-dashed border-slate-300 dark:border-white/10 p-6 text-center text-xs text-slate-500 dark:text-slate-400">
             当前筛选条件下暂无复盘记录，点击右上角按钮开始撰写第一篇每日复盘。
           </div>
         ) : (
@@ -943,17 +935,17 @@ export function OverviewDashboard({
                 <div
                   key={rv.id}
                   onClick={() => onOpenReview(rv.date, rv.storeId)}
-                  className="group rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] p-4 hover:border-orange-500/40 transition-all cursor-pointer"
+                  className="group rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.03] p-4 hover:border-orange-500/40 transition-all cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono-num text-xs font-bold text-slate-900 dark:text-white">
                       {rv.date}
                     </span>
-                    <span className="rounded-full bg-orange-500/10 px-2 py-0.5 text-[11px] font-medium text-orange-500">
+                    <span className="rounded-full bg-orange-500/10 px-2 py-0.5 text-[11px] font-medium text-orange-600 dark:text-orange-400">
                       {mood.emoji} {mood.label}
                     </span>
                   </div>
-                  <div className="mt-1 text-[11px] font-medium text-slate-400">{sName}</div>
+                  <div className="mt-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">{sName}</div>
                   <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                     {rv.summary}
                   </p>

@@ -1,11 +1,14 @@
 import { Keyboard } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdsCenter } from './components/AdsCenter';
+import { ApiConfigModal } from './components/ApiConfigModal';
+import { CandidateModal } from './components/CandidateModal';
 import { DailyDataModal } from './components/DailyDataModal';
 import { DataLedger } from './components/DataLedger';
 import { HeaderBar } from './components/HeaderBar';
 import { ImportModal } from './components/ImportModal';
 import { OverviewDashboard } from './components/OverviewDashboard';
+import { ProductLabView } from './components/ProductLabView';
 import { ReviewExportView } from './components/ReviewExportView';
 import { SettingsModal } from './components/SettingsModal';
 import { Modal } from './components/ui/Modal';
@@ -13,14 +16,17 @@ import { ToastContainer, type ToastAction, type ToastItem } from './components/u
 import { createDemoData } from './data/demoData';
 import type {
   ActiveTab,
+  ApiIntegrationConfig,
   AppSettings,
   DailyMetricRecord,
   DailyReview,
   DateRangePreset,
+  ProductCandidate,
   Store,
   WorkbenchData,
 } from './types/temu';
 import { getRangeBounds, getTodayStr, shiftDateStr } from './utils/metrics';
+import { loadApiConfig, saveApiConfig } from './utils/sourcingApi';
 import { loadWorkbenchData, saveWorkbenchData } from './utils/storage';
 
 export function App() {
@@ -28,6 +34,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [selectedStoreId, setSelectedStoreId] = useState<string>('all');
   const [rangePreset, setRangePreset] = useState<DateRangePreset>('14d');
+  const [focusMode, setFocusMode] = useState<boolean>(false);
 
   const anchorDate = useMemo(() => {
     if (data.records.length === 0) return getTodayStr();
@@ -46,6 +53,12 @@ export function App() {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
+  const [apiConfigModalOpen, setApiConfigModalOpen] = useState(false);
+  const [candidateModal, setCandidateModal] = useState<{
+    open: boolean;
+    tab: 'manual' | 'ai_extract' | 'api_fetch';
+  }>({ open: false, tab: 'manual' });
+  const [apiConfig, setApiConfig] = useState<ApiIntegrationConfig>(() => loadApiConfig());
 
   // Deep-link to Review tab
   const [reviewTarget, setReviewTarget] = useState<{ date?: string; storeId?: string }>({});
@@ -94,6 +107,14 @@ export function App() {
 
   // Global keyboard shortcuts
   useEffect(() => {
+    const anyModalOpen =
+      dataModalOpen ||
+      importModalOpen ||
+      settingsModalOpen ||
+      shortcutsModalOpen ||
+      apiConfigModalOpen ||
+      candidateModal.open;
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
@@ -106,7 +127,7 @@ export function App() {
           target.isContentEditable);
 
       if (isTyping) {
-        if (e.key === 'Escape' && target.id === 'ledger-search-input') {
+        if (e.key === 'Escape' && !anyModalOpen) {
           target.blur();
         }
         return;
@@ -118,8 +139,6 @@ export function App() {
         return;
       }
 
-      const anyModalOpen =
-        dataModalOpen || importModalOpen || settingsModalOpen || shortcutsModalOpen;
       if (anyModalOpen) return;
 
       const key = e.key.toLowerCase();
@@ -131,33 +150,73 @@ export function App() {
         setActiveTab('ledger');
       } else if (e.key === '4') {
         setActiveTab('review');
+      } else if (e.key === '5') {
+        setActiveTab('sourcing');
       } else if (key === 'n') {
         e.preventDefault();
-        setEditingRecord(null);
-        setDataModalOpen(true);
+        if (activeTab === 'sourcing') {
+          setCandidateModal({ open: true, tab: 'manual' });
+        } else {
+          setEditingRecord(null);
+          setDataModalOpen(true);
+        }
       } else if (key === 'i') {
         e.preventDefault();
         setImportModalOpen(true);
+      } else if (key === 'c') {
+        e.preventDefault();
+        setData((prev) => {
+          const nextCurrency = prev.settings.currency === 'USD' ? 'CNY' : 'USD';
+          notify(
+            `显示币种已切换为 ${nextCurrency === 'CNY' ? '人民币 (¥ CNY)' : '美元 ($ USD)'}`,
+            'info',
+            { duration: 1800 }
+          );
+          return { ...prev, settings: { ...prev.settings, currency: nextCurrency } };
+        });
       } else if (key === 'd') {
         e.preventDefault();
         setData((prev) => {
           const nextTheme = prev.settings.theme === 'dark' ? 'light' : 'dark';
           return { ...prev, settings: { ...prev.settings, theme: nextTheme } };
         });
+      } else if (key === 'z') {
+        e.preventDefault();
+        setFocusMode((v) => !v);
+      } else if (e.key === 'Escape' && focusMode) {
+        e.preventDefault();
+        setFocusMode(false);
       } else if (e.key === '/') {
         e.preventDefault();
-        setActiveTab('ledger');
-        window.setTimeout(() => {
-          const el = document.getElementById('ledger-search-input') as HTMLInputElement | null;
-          el?.focus();
-          el?.select();
-        }, 0);
+        const focusById = (id: string) => {
+          window.setTimeout(() => {
+            const el = document.getElementById(id) as HTMLInputElement | null;
+            el?.focus();
+            el?.select();
+          }, 0);
+        };
+        if (activeTab === 'sourcing') {
+          focusById('sourcing-search-input');
+        } else {
+          setActiveTab('ledger');
+          focusById('ledger-search-input');
+        }
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [dataModalOpen, importModalOpen, settingsModalOpen, shortcutsModalOpen]);
+  }, [
+    activeTab,
+    focusMode,
+    notify,
+    dataModalOpen,
+    importModalOpen,
+    settingsModalOpen,
+    shortcutsModalOpen,
+    apiConfigModalOpen,
+    candidateModal.open,
+  ]);
 
   const { start, end, prevStart, prevEnd } = useMemo(
     () => getRangeBounds(rangePreset, anchorDate, customStart, customEnd),
@@ -292,16 +351,70 @@ export function App() {
   };
 
   const handleClearDemo = () => {
+    const snapshot = data;
     setData((prev) => ({
       ...prev,
       records: [],
       reviews: [],
+      candidates: [],
       settings: { ...prev.settings, isDemoData: false },
     }));
-    notify('已清空演示数据，可以开始录入或导入你的店铺数据', 'info');
+    notify('已清空历史数据，现在是纯净工作台', 'info', {
+      duration: 6000,
+      action: {
+        label: '撤销',
+        onClick: () => {
+          setData(snapshot);
+          notify('已恢复清空前的工作台数据', 'success');
+        },
+      },
+    });
+  };
+
+  const handleSaveApiConfig = (next: ApiIntegrationConfig) => {
+    setApiConfig(next);
+    saveApiConfig(next);
+  };
+
+  const handleAddCandidates = (items: ProductCandidate[]) => {
+    setData((prev) => ({
+      ...prev,
+      candidates: [...items, ...prev.candidates],
+      settings: { ...prev.settings, isDemoData: false },
+    }));
+  };
+
+  const handleUpdateCandidate = (candidate: ProductCandidate) => {
+    setData((prev) => ({
+      ...prev,
+      candidates: prev.candidates.map((c) => (c.id === candidate.id ? candidate : c)),
+    }));
+  };
+
+  const handleDeleteCandidate = (id: string) => {
+    const deleted = data.candidates.find((c) => c.id === id);
+    if (!deleted) return;
+    setData((prev) => ({
+      ...prev,
+      candidates: prev.candidates.filter((c) => c.id !== id),
+    }));
+    notify(`已移除选品「${deleted.title.slice(0, 14)}」`, 'info', {
+      duration: 5000,
+      action: {
+        label: '撤销',
+        onClick: () => {
+          setData((prev) => {
+            if (prev.candidates.some((c) => c.id === deleted.id)) return prev;
+            return { ...prev, candidates: [deleted, ...prev.candidates] };
+          });
+          notify('已恢复该选品记录', 'success');
+        },
+      },
+    });
   };
 
   const handleRestoreDemo = () => {
+    const snapshot = data;
     const demo = createDemoData();
     setData((prev) => ({
       ...demo,
@@ -313,6 +426,16 @@ export function App() {
       },
     }));
     setSelectedStoreId('all');
+    notify('已恢复 30 天多店铺演示数据', 'info', {
+      duration: 6000,
+      action: {
+        label: '撤销',
+        onClick: () => {
+          setData(snapshot);
+          notify('已撤销演示覆盖，恢复原有数据', 'success');
+        },
+      },
+    });
   };
 
   const handleUpdateStores = (stores: Store[]) => {
@@ -355,6 +478,8 @@ export function App() {
             theme: data.settings.theme === 'dark' ? 'light' : 'dark',
           })
         }
+        focusMode={focusMode}
+        onToggleFocusMode={() => setFocusMode((v) => !v)}
         isDemoData={data.settings.isDemoData}
         onClearDemo={handleClearDemo}
         onOpenAddData={() => {
@@ -431,6 +556,8 @@ export function App() {
             currency={data.settings.currency}
             rate={data.settings.usdToCnyRate}
             includeFrontmatter={data.settings.includeFrontmatterInMd}
+            focusMode={focusMode}
+            onToggleFocusMode={() => setFocusMode((v) => !v)}
             onToggleFrontmatter={() =>
               updateSettings({
                 includeFrontmatterInMd: !data.settings.includeFrontmatterInMd,
@@ -441,26 +568,46 @@ export function App() {
             onNotify={notify}
           />
         )}
+
+        {activeTab === 'sourcing' && (
+          <ProductLabView
+            stores={data.stores}
+            candidates={data.candidates}
+            selectedStoreId={selectedStoreId}
+            currency={data.settings.currency}
+            rate={data.settings.usdToCnyRate}
+            includeFrontmatter={data.settings.includeFrontmatterInMd}
+            focusMode={focusMode}
+            apiConfig={apiConfig}
+            onUpdateCandidate={handleUpdateCandidate}
+            onDeleteCandidate={handleDeleteCandidate}
+            onOpenAddModal={(tab) => setCandidateModal({ open: true, tab })}
+            onOpenApiConfig={() => setApiConfigModalOpen(true)}
+            onNotify={notify}
+          />
+        )}
       </main>
 
-      <footer className="relative z-10 border-t border-slate-200/60 dark:border-white/[0.06] py-4 px-4 text-center text-[11px] text-slate-400">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
-          <span>
-            Temu Pulse Workbench · 纯静态零后端架构 · 数据全量隔离保存于本地浏览器
-          </span>
-          <button
-            type="button"
-            onClick={() => setShortcutsModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 dark:border-white/10 bg-white/50 dark:bg-white/[0.03] px-2 py-0.5 text-[11px] text-slate-500 dark:text-slate-300 hover:border-orange-500/40 hover:text-orange-500 transition-colors cursor-pointer"
-          >
-            <Keyboard className="h-3 w-3" />
-            <span>键盘快捷键</span>
-            <kbd className="rounded bg-slate-200/70 dark:bg-white/10 px-1 font-mono-num text-[10px]">
-              ?
-            </kbd>
-          </button>
-        </div>
-      </footer>
+      {!focusMode && (
+        <footer className="relative z-10 border-t border-slate-200/60 dark:border-white/[0.06] py-4 px-4 text-center text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+            <span>
+              Temu Pulse Workbench · 纯静态零后端架构 · 数据全量隔离保存于本地浏览器
+            </span>
+            <button
+              type="button"
+              onClick={() => setShortcutsModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 dark:border-white/10 bg-white/50 dark:bg-white/[0.03] px-2 py-0.5 text-[11px] text-slate-600 dark:text-slate-300 hover:border-orange-500/40 hover:text-orange-500 transition-colors cursor-pointer"
+            >
+              <Keyboard className="h-3 w-3" />
+              <span>键盘快捷键</span>
+              <kbd className="rounded bg-slate-200/70 dark:bg-white/10 px-1 font-mono-num text-[10px]">
+                ?
+              </kbd>
+            </button>
+          </div>
+        </footer>
+      )}
 
       <DailyDataModal
         open={dataModalOpen}
@@ -493,6 +640,29 @@ export function App() {
         onNotify={notify}
       />
 
+      <ApiConfigModal
+        open={apiConfigModalOpen}
+        onClose={() => setApiConfigModalOpen(false)}
+        config={apiConfig}
+        onSave={handleSaveApiConfig}
+        onNotify={notify}
+      />
+
+      <CandidateModal
+        open={candidateModal.open}
+        initialTab={candidateModal.tab}
+        onClose={() => setCandidateModal((prev) => ({ ...prev, open: false }))}
+        stores={data.stores}
+        defaultStoreId={selectedStoreId}
+        apiConfig={apiConfig}
+        onAddCandidates={handleAddCandidates}
+        onOpenApiConfig={() => {
+          setCandidateModal((prev) => ({ ...prev, open: false }));
+          setApiConfigModalOpen(true);
+        }}
+        onNotify={notify}
+      />
+
       <Modal
         open={shortcutsModalOpen}
         onClose={() => setShortcutsModalOpen(false)}
@@ -502,12 +672,16 @@ export function App() {
       >
         <div className="space-y-2 text-xs">
           {[
-            { keys: ['1', '2', '3', '4'], desc: '切换 总览 / 每日广告 / 数据台账 / 复盘' },
-            { keys: ['N'], desc: '快速录入每日经营数据' },
+            { keys: ['1', '2', '3', '4', '5'], desc: '切换 总览 / 广告 / 台账 / 复盘 / 选品实验室' },
+            { keys: ['N'], desc: '录入日报（选品页内快速新建选品）' },
             { keys: ['I'], desc: '打开 CSV / Excel 批量导入' },
-            { keys: ['/'], desc: '直达数据台账并聚焦搜索框' },
+            { keys: ['/'], desc: '聚焦当前页搜索框（或直达数据台账搜索）' },
+            { keys: ['C'], desc: '一键切换显示币种 ($ USD / ¥ CNY)' },
+            { keys: ['Z'], desc: '开关专注沉浸模式（复盘页自动展开宽幅写作）' },
             { keys: ['D'], desc: '切换深色 / 明亮外观主题' },
-            { keys: ['Esc'], desc: '关闭当前弹窗或退出搜索聚焦' },
+            { keys: ['[', ']'], desc: '复盘页内切换前一天 / 后一天' },
+            { keys: ['Ctrl+S'], desc: '复盘页内立即保存当前复盘' },
+            { keys: ['Esc'], desc: '关闭弹窗 / 退出输入框聚焦 / 退出专注模式' },
             { keys: ['?'], desc: '打开 / 关闭本快捷键指南' },
           ].map((item) => (
             <div

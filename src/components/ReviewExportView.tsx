@@ -2,9 +2,13 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   FileText,
+  Maximize2,
+  Minimize2,
   Plus,
   Save,
   Sparkles,
@@ -47,10 +51,49 @@ interface ReviewExportViewProps {
   currency: CurrencyCode;
   rate: number;
   includeFrontmatter: boolean;
+  focusMode: boolean;
+  onToggleFocusMode: () => void;
   onToggleFrontmatter: () => void;
   onSaveReview: (review: DailyReview) => void;
   onDeleteReview: (id: string) => void;
   onNotify: (msg: string, type?: 'success' | 'info' | 'warning') => void;
+}
+
+const WEEKDAY_HEADERS = ['一', '二', '三', '四', '五', '六', '日'];
+
+function AutoGrowTextarea({
+  value,
+  onChange,
+  minRows = 3,
+  placeholder,
+  layoutKey,
+  className = '',
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  minRows?: number;
+  placeholder?: string;
+  layoutKey?: boolean;
+  className?: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value, layoutKey]);
+
+  return (
+    <textarea
+      ref={ref}
+      rows={minRows}
+      placeholder={placeholder}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={`resize-none overflow-hidden ${className}`}
+    />
+  );
 }
 
 const PRESET_TAGS = [
@@ -73,15 +116,20 @@ export function ReviewExportView({
   currency,
   rate,
   includeFrontmatter,
+  focusMode,
+  onToggleFocusMode,
   onToggleFrontmatter,
   onSaveReview,
   onDeleteReview,
   onNotify,
 }: ReviewExportViewProps) {
+  const todayStr = getTodayStr();
   const latestRecordDate = useMemo(() => {
-    if (records.length === 0) return getTodayStr();
+    if (records.length === 0) return todayStr;
     return records.reduce((max, r) => (r.date > max ? r.date : max), records[0].date);
-  }, [records]);
+  }, [records, todayStr]);
+
+  const stripAnchorDate = todayStr > latestRecordDate ? todayStr : latestRecordDate;
 
   const [date, setDate] = useState(initialDate || latestRecordDate);
   const [storeId, setStoreId] = useState(initialStoreId || 'all');
@@ -185,11 +233,11 @@ export function ReviewExportView({
     };
   }, [records, date, storeId, storesById]);
 
-  // Recent 14 days quick calendar strip
-  const recentStrip = useMemo(() => {
+  // Recent 14 days quick calendar strip aligned Mon-Sun
+  const { recentStrip, leadingEmptyDays } = useMemo(() => {
     const list: Array<{ d: string; hasData: boolean; hasReview: boolean }> = [];
     for (let i = -13; i <= 0; i++) {
-      const d = shiftDateStr(latestRecordDate, i);
+      const d = shiftDateStr(stripAnchorDate, i);
       const hasData = records.some(
         (r) => r.date === d && (storeId === 'all' || r.storeId === storeId)
       );
@@ -198,8 +246,10 @@ export function ReviewExportView({
       );
       list.push({ d, hasData, hasReview });
     }
-    return list;
-  }, [latestRecordDate, records, reviews, storeId]);
+    const firstDow = new Date(list[0].d + 'T00:00:00Z').getUTCDay(); // 0=Sun..6=Sat
+    const leading = (firstDow + 6) % 7; // Mon=0..Sun=6
+    return { recentStrip: list, leadingEmptyDays: leading };
+  }, [stripAnchorDate, records, reviews, storeId]);
 
   const draftReview: DailyReview = useMemo(
     () => ({
@@ -319,11 +369,44 @@ export function ReviewExportView({
     };
   }, [flushIfNeeded]);
 
-  const handleSelectDate = (nextDate: string) => {
-    if (nextDate === date) return;
-    flushIfNeeded();
-    setDate(nextDate);
-  };
+  const handleSelectDate = useCallback(
+    (nextDate: string) => {
+      if (!nextDate || nextDate === date) return;
+      flushIfNeeded();
+      setDate(nextDate);
+    },
+    [date, flushIfNeeded]
+  );
+
+  // Ctrl/Cmd+S to save immediately; [ / ] to step previous/next day
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        saveDraft(latestFlushRef.current.draft, false);
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector('.glass-modal')) return;
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (isTyping) return;
+      if (e.key === '[') {
+        e.preventDefault();
+        handleSelectDate(shiftDateStr(date, -1));
+      } else if (e.key === ']') {
+        e.preventDefault();
+        handleSelectDate(shiftDateStr(date, 1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [date, handleSelectDate, saveDraft]);
 
   const handleSelectStore = (nextStoreId: string) => {
     if (nextStoreId === storeId) return;
@@ -433,38 +516,69 @@ export function ReviewExportView({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-      {/* Left Column: Selector & Snapshot (3 cols) */}
-      <div className="space-y-4 xl:col-span-3">
+    <div className={`grid grid-cols-1 gap-5 ${focusMode ? 'lg:grid-cols-12' : 'xl:grid-cols-12'}`}>
+      {/* Left Column: Selector & Snapshot */}
+      <div className={`space-y-4 ${focusMode ? 'lg:col-span-4' : 'xl:col-span-3'}`}>
         <GlassCard glow="orange" className="p-4 space-y-4">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-            <Calendar className="h-4 w-4 text-orange-500" />
-            <span>复盘日期与店铺</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+              <Calendar className="h-4 w-4 text-orange-500" />
+              <span>复盘日期与店铺</span>
+            </div>
+            {date !== todayStr && (
+              <button
+                type="button"
+                onClick={() => handleSelectDate(todayStr)}
+                className="rounded-md bg-orange-500/12 px-2 py-0.5 text-[11px] font-semibold text-orange-600 dark:text-orange-300 hover:bg-orange-500/20 cursor-pointer"
+              >
+                回到今天
+              </button>
+            )}
           </div>
 
           <div className="space-y-2.5">
             <div>
-              <label className="text-[11px] font-medium text-slate-400">选择日期</label>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => handleSelectDate(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.04] px-3 py-2 font-mono-num text-xs text-slate-900 dark:text-white"
-              />
+              <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                选择日期（快捷键 [ / ]）
+              </label>
+              <div className="mt-1 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleSelectDate(shiftDateStr(date, -1))}
+                  title="前一天 (快捷键 [)"
+                  className="rounded-xl border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.04] p-2 text-slate-600 dark:text-slate-300 hover:border-orange-500/40 hover:text-orange-500 transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(e) => handleSelectDate(e.target.value)}
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.04] px-2.5 py-2 font-mono-num text-xs text-slate-900 dark:text-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleSelectDate(shiftDateStr(date, 1))}
+                  title="后一天 (快捷键 ])"
+                  className="rounded-xl border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.04] p-2 text-slate-600 dark:text-slate-300 hover:border-orange-500/40 hover:text-orange-500 transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
 
             <div>
-              <label className="text-[11px] font-medium text-slate-400">复盘范围</label>
+              <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400">复盘范围</label>
               <select
                 value={storeId}
                 onChange={(e) => handleSelectStore(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.04] px-3 py-2 text-xs text-slate-900 dark:text-white"
               >
-                <option value="all" className="bg-slate-900 text-white">
+                <option value="all" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-white">
                   全店大盘汇总
                 </option>
                 {stores.map((s) => (
-                  <option key={s.id} value={s.id} className="bg-slate-900 text-white">
+                  <option key={s.id} value={s.id} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-white">
                     {s.name}
                   </option>
                 ))}
@@ -472,36 +586,62 @@ export function ReviewExportView({
             </div>
           </div>
 
-          {/* 14-day quick calendar strip */}
+          {/* 14-day quick calendar strip aligned Mon-Sun */}
           <div>
-            <div className="mb-1.5 flex items-center justify-between text-[11px] text-slate-400">
-              <span>近 14 天复盘状态</span>
-              <span>橙点=已复盘</span>
+            <div className="mb-1.5 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+              <span>近 14 天复盘脉冲</span>
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  已写
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full border-[1.5px] border-orange-500" />
+                  待补
+                </span>
+              </span>
+            </div>
+            <div className="mb-1 grid grid-cols-7 gap-1.5 text-center text-[10px] font-medium text-slate-500 dark:text-slate-400">
+              {WEEKDAY_HEADERS.map((w) => (
+                <span key={w}>{w}</span>
+              ))}
             </div>
             <div className="grid grid-cols-7 gap-1.5">
+              {Array.from({ length: leadingEmptyDays }).map((_, idx) => (
+                <div key={`empty-${idx}`} aria-hidden="true" />
+              ))}
               {recentStrip.map((item) => {
                 const active = item.d === date;
+                const pendingReview = item.hasData && !item.hasReview;
                 return (
                   <button
                     key={item.d}
                     type="button"
                     onClick={() => handleSelectDate(item.d)}
-                    title={item.d}
+                    title={`${item.d}${item.hasReview ? ' · 已完成复盘' : item.hasData ? ' · 已有数据待复盘' : ' · 暂无经营数据'}`}
                     className={`relative flex flex-col items-center justify-center rounded-lg py-1.5 font-mono-num text-[11px] transition-all cursor-pointer ${
                       active
                         ? 'bg-orange-500 text-white font-bold shadow-md shadow-orange-500/25'
                         : item.hasData
-                          ? 'bg-slate-100 dark:bg-white/[0.05] text-slate-700 dark:text-slate-200 hover:bg-orange-500/15'
-                          : 'text-slate-400 opacity-50'
+                          ? 'bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-orange-500/15'
+                          : 'text-slate-400 dark:text-slate-500 opacity-60 hover:opacity-100'
                     }`}
                   >
                     <span>{item.d.slice(8)}</span>
-                    {item.hasReview && (
+                    {item.hasReview ? (
                       <span
                         className={`mt-0.5 h-1.5 w-1.5 rounded-full ${
-                          active ? 'bg-white' : 'bg-orange-500'
+                          active ? 'bg-white' : 'bg-emerald-500'
                         }`}
                       />
+                    ) : pendingReview ? (
+                      <span
+                        className={`mt-0.5 h-1.5 w-1.5 rounded-full border-[1.5px] ${
+                          active ? 'border-white' : 'border-orange-500'
+                        }`}
+                      />
+                    ) : (
+                      <span className="mt-0.5 h-1.5 w-1.5" />
                     )}
                   </button>
                 );
@@ -516,17 +656,17 @@ export function ReviewExportView({
             <span className="text-xs font-bold text-slate-900 dark:text-white">
               当日数据快照
             </span>
-            <span className="font-mono-num text-[11px] text-slate-400">vs {snapshot.prevDate.slice(5)}</span>
+            <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">vs {snapshot.prevDate.slice(5)}</span>
           </div>
 
           {!snapshot.hasData ? (
-            <div className="rounded-xl border border-dashed border-slate-300 dark:border-white/10 p-4 text-center text-xs text-slate-400">
+            <div className="rounded-xl border border-dashed border-slate-300 dark:border-white/10 p-4 text-center text-xs text-slate-500 dark:text-slate-400">
               该日暂无经营数据记录，仍可撰写复盘笔记。
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2.5 text-xs">
               <div className="rounded-xl bg-slate-100/80 dark:bg-white/[0.04] p-2.5">
-                <div className="text-slate-400">曝光 / CTR</div>
+                <div className="text-slate-500 dark:text-slate-400">曝光 / CTR</div>
                 <div className="mt-0.5 font-mono-num font-bold text-slate-900 dark:text-white">
                   {formatCompactNumber(snapshot.curr.impressions)}
                 </div>
@@ -535,29 +675,29 @@ export function ReviewExportView({
                 </div>
               </div>
               <div className="rounded-xl bg-slate-100/80 dark:bg-white/[0.04] p-2.5">
-                <div className="text-slate-400">订单 / CVR</div>
+                <div className="text-slate-500 dark:text-slate-400">订单 / CVR</div>
                 <div className="mt-0.5 font-mono-num font-bold text-slate-900 dark:text-white">
                   {formatInt(snapshot.curr.orders)} 单
                 </div>
-                <div className="font-mono-num text-[11px] text-cyan-500">
+                <div className="font-mono-num text-[11px] text-cyan-600 dark:text-cyan-400">
                   CVR {formatPct(snapshot.curr.cvr)} ({deltaStr(snapshot.curr.orders, snapshot.prev.orders)})
                 </div>
               </div>
               <div className="rounded-xl bg-slate-100/80 dark:bg-white/[0.04] p-2.5">
-                <div className="text-slate-400">净 GMV</div>
-                <div className="mt-0.5 font-mono-num font-bold text-emerald-500">
+                <div className="text-slate-500 dark:text-slate-400">净 GMV</div>
+                <div className="mt-0.5 font-mono-num font-bold text-emerald-600 dark:text-emerald-400">
                   {formatMoney(snapshot.curr.netGmvUsd, currency, rate)}
                 </div>
-                <div className="font-mono-num text-[11px] text-slate-400">
+                <div className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
                   环比 {deltaStr(snapshot.curr.netGmvUsd, snapshot.prev.netGmvUsd)}
                 </div>
               </div>
               <div className="rounded-xl bg-slate-100/80 dark:bg-white/[0.04] p-2.5">
-                <div className="text-slate-400">广告花费 / ROAS</div>
+                <div className="text-slate-500 dark:text-slate-400">广告花费 / ROAS</div>
                 <div className="mt-0.5 font-mono-num font-bold text-slate-900 dark:text-white">
                   {snapshot.curr.roas.toFixed(2)}x
                 </div>
-                <div className="font-mono-num text-[11px] text-violet-400">
+                <div className="font-mono-num text-[11px] text-violet-600 dark:text-violet-400">
                   {formatMoney(snapshot.curr.adSpendUsd, currency, rate)} · TACOS {formatPct(snapshot.curr.tacos, 1)}
                 </div>
               </div>
@@ -566,8 +706,8 @@ export function ReviewExportView({
         </GlassCard>
       </div>
 
-      {/* Middle Column: Structured Review Editor (4 cols) */}
-      <GlassCard className="flex flex-col p-5 xl:col-span-4">
+      {/* Middle Column: Structured Review Editor (expands in Focus Mode) */}
+      <GlassCard className={`flex flex-col p-5 sm:p-6 ${focusMode ? 'lg:col-span-8' : 'xl:col-span-4'}`}>
         <div className="mb-4 flex items-center justify-between gap-2">
           <div>
             <h3 className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
@@ -576,45 +716,70 @@ export function ReviewExportView({
             </h3>
             <div className="mt-0.5 flex items-center gap-1.5 text-xs">
               {shouldPersist ? (
-                <span className="inline-flex items-center gap-1.5 text-amber-500 font-medium">
+                <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-medium">
                   <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
                   正在输入，即将自动保存...
                 </span>
               ) : lastSavedTime ? (
-                <span className="inline-flex items-center gap-1 text-emerald-500 font-medium">
+                <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   已自动保存 {lastSavedTime}
                 </span>
               ) : (
                 <span className="text-slate-500 dark:text-slate-400">
                   {existingReview
-                    ? '已加载复盘，修改后自动保存'
-                    : '新复盘草稿（输入内容自动保存）'}
+                    ? '已加载复盘 · 1.2s 自动保存 (Ctrl+S 立即落盘)'
+                    : '新复盘草稿 · 输入内容后自动保存'}
                 </span>
               )}
             </div>
           </div>
-          {existingReview && (
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => {
-                if (confirmDeleteReview) {
-                  setConfirmDeleteReview(false);
-                  onDeleteReview(existingReview.id);
-                } else {
-                  setConfirmDeleteReview(true);
-                }
-              }}
-              title={confirmDeleteReview ? '再次点击确认删除此篇复盘' : '删除此篇复盘'}
-              className={`rounded-lg transition-all cursor-pointer shrink-0 ${
-                confirmDeleteReview
-                  ? 'bg-rose-500 px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm shadow-rose-500/30 hover:bg-rose-600'
-                  : 'p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-500'
+              onClick={onToggleFocusMode}
+              title={focusMode ? '退出专注写作 (快捷键 Z)' : '切换宽幅专注写作模式 (快捷键 Z)'}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                focusMode
+                  ? 'border-orange-500/40 bg-orange-500/12 text-orange-600 dark:text-orange-300'
+                  : 'border-slate-200 dark:border-white/15 bg-white/70 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:border-orange-500/40 hover:text-orange-500'
               }`}
             >
-              {confirmDeleteReview ? '确认删除?' : <Trash2 className="h-4 w-4" />}
+              {focusMode ? (
+                <>
+                  <Minimize2 className="h-3.5 w-3.5" />
+                  <span>退出专注</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="h-3.5 w-3.5" />
+                  <span>专注写作</span>
+                </>
+              )}
             </button>
-          )}
+
+            {existingReview && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirmDeleteReview) {
+                    setConfirmDeleteReview(false);
+                    onDeleteReview(existingReview.id);
+                  } else {
+                    setConfirmDeleteReview(true);
+                  }
+                }}
+                title={confirmDeleteReview ? '再次点击确认删除此篇复盘' : '删除此篇复盘'}
+                className={`rounded-lg transition-all cursor-pointer shrink-0 ${
+                  confirmDeleteReview
+                    ? 'bg-rose-500 px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm shadow-rose-500/30 hover:bg-rose-600'
+                    : 'p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-500'
+                }`}
+              >
+                {confirmDeleteReview ? '确认删除?' : <Trash2 className="h-4 w-4" />}
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex-1 space-y-4">
@@ -707,17 +872,18 @@ export function ReviewExportView({
             </div>
           </div>
 
-          {/* Textareas */}
+          {/* Auto-growing Textareas */}
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
               💡 今日核心总结
             </label>
-            <textarea
-              rows={2}
+            <AutoGrowTextarea
+              minRows={focusMode ? 3 : 2}
+              layoutKey={focusMode}
               placeholder="概括今日曝光、转化、广告与盈利整体走势..."
               value={summary}
-              onChange={(e) => setSummary(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.04] px-3 py-2 text-xs leading-relaxed text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
+              onChange={setSummary}
+              className="mt-1 w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/[0.04] px-3 py-2 text-xs leading-relaxed text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
             />
           </div>
 
@@ -725,12 +891,13 @@ export function ReviewExportView({
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
               ⚡ 关键运营动作
             </label>
-            <textarea
-              rows={3}
+            <AutoGrowTextarea
+              minRows={focusMode ? 4 : 3}
+              layoutKey={focusMode}
               placeholder="例如：替换 Top3 链接主图、关停高 ACOS 词组、提报周末闪促..."
               value={keyActions}
-              onChange={(e) => setKeyActions(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.04] px-3 py-2 text-xs leading-relaxed text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
+              onChange={setKeyActions}
+              className="mt-1 w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/[0.04] px-3 py-2 text-xs leading-relaxed text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
             />
           </div>
 
@@ -738,12 +905,13 @@ export function ReviewExportView({
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
               🔍 流量 / 广告异常诊断
             </label>
-            <textarea
-              rows={2}
+            <AutoGrowTextarea
+              minRows={focusMode ? 3 : 2}
+              layoutKey={focusMode}
               placeholder="记录转化下跌、断码、差评或 CPC 飙升的定位原因..."
               value={anomalyDiagnosis}
-              onChange={(e) => setAnomalyDiagnosis(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.04] px-3 py-2 text-xs leading-relaxed text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
+              onChange={setAnomalyDiagnosis}
+              className="mt-1 w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/[0.04] px-3 py-2 text-xs leading-relaxed text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
             />
           </div>
 
@@ -751,28 +919,58 @@ export function ReviewExportView({
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
               🎯 明日优化计划
             </label>
-            <textarea
-              rows={2}
+            <AutoGrowTextarea
+              minRows={focusMode ? 3 : 2}
+              layoutKey={focusMode}
               placeholder="列出明日需跟进的补货、出价调整或测款事项..."
               value={tomorrowPlan}
-              onChange={(e) => setTomorrowPlan(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.04] px-3 py-2 text-xs leading-relaxed text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
+              onChange={setTomorrowPlan}
+              className="mt-1 w-full rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/[0.04] px-3 py-2 text-xs leading-relaxed text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
             />
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSave}
-          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-orange-500/25 hover:brightness-110 cursor-pointer"
-        >
-          <Save className="h-4 w-4" />
-          保存今日复盘到本地
-        </button>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200/70 dark:border-white/10 pt-4">
+          <button
+            type="button"
+            onClick={handleSave}
+            title="立即保存复盘 (快捷键 Ctrl/Cmd + S)"
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              shouldPersist
+                ? 'border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20'
+                : 'border-slate-200 dark:border-white/15 bg-white/70 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:border-orange-500/40'
+            }`}
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>{shouldPersist ? '立即保存 (Ctrl+S)' : '已同步本地'}</span>
+          </button>
+
+          <div className="flex items-center gap-2">
+            {focusMode && (
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-600 dark:text-cyan-300 hover:bg-cyan-500/20 transition-colors cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>下载 .md</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-4 py-2 text-xs font-bold text-white shadow-md shadow-orange-500/25 hover:brightness-110 transition-all cursor-pointer"
+            >
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              <span>{copied ? '已复制日报 .md' : '一键复制日报 .md'}</span>
+            </button>
+          </div>
+        </div>
       </GlassCard>
 
-      {/* Right Column: Dual-Mode Markdown Preview & Export (5 cols) */}
-      <GlassCard glow="cyan" className="flex flex-col p-5 xl:col-span-5">
+      {/* Right Column: Dual-Mode Markdown Preview & Export (5 cols, hidden in Focus Mode) */}
+      {!focusMode && (
+        <GlassCard glow="cyan" className="flex flex-col p-5 xl:col-span-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <FileText className="h-4 w-4 text-cyan-400" />
@@ -868,10 +1066,10 @@ export function ReviewExportView({
             />
             <span>附加 Obsidian YAML Frontmatter</span>
           </label>
-          <span className="text-[11px] text-slate-400">兼容 Notion / Obsidian / 飞书 / GitHub</span>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">兼容 Notion / Obsidian / 飞书 / GitHub</span>
         </div>
 
-        <pre className="flex-1 min-h-[360px] max-h-[520px] overflow-auto rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-950/90 p-4 font-mono-num text-[11.5px] leading-relaxed text-slate-200 whitespace-pre-wrap break-words">
+        <pre className="flex-1 min-h-[360px] max-h-[520px] overflow-auto rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-100/90 dark:bg-slate-950/85 p-4 font-mono-num text-[11.5px] leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words">
           {markdownOutput}
         </pre>
 
@@ -895,6 +1093,7 @@ export function ReviewExportView({
           </button>
         </div>
       </GlassCard>
+      )}
     </div>
   );
 }
